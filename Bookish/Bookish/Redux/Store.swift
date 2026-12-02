@@ -11,6 +11,7 @@ protocol Middleware {
   func handle(
     _ action: Action,
     _ state: AppState,
+    previous: AppState,
     dispatch: @escaping @MainActor (Action) -> Task<Void, Never>
   ) -> Task<Void, Never>?
 }
@@ -35,11 +36,12 @@ final class Store {
 
   @discardableResult
   func dispatch(_ action: Action) -> Task<Void, Never> {
+    let previous = state
     var updated = state
     reducer(&updated, action)
     state = updated
     let tasks = middlewares.compactMap { middleware in
-      middleware.handle(action, updated) { action in
+      middleware.handle(action, updated, previous: previous) { action in
         self.dispatch(action)
       }
     }

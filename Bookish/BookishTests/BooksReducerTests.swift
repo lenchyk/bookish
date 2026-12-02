@@ -23,6 +23,32 @@ struct BooksReducerTests {
   }
 
   @Test
+  func `a later page is appended without duplicate ids`() {
+    let one = sampleBook(id: Book.ID(id: "1"), title: "Swift", price: 20)
+    let two = sampleBook(id: Book.ID(id: "2"), title: "Clean Code", price: 30)
+    let three = sampleBook(id: Book.ID(id: "3"), title: "Refactoring", price: 40)
+    var state = AppState()
+    state.books.byId = [one.id: one, two.id: two]
+    state.booksList = .loading(showing: BooksPage(ids: [one.id, two.id], nextPage: 2))
+
+    appReducer(&state, .booksList(.pageLoaded(books: [two, three], page: 2, hasMore: true)))
+
+    #expect(state.booksList == .list(BooksPage(ids: [one.id, two.id, three.id], nextPage: 3)))
+    #expect(state.books.byId[three.id] == three)
+  }
+
+  @Test
+  func `a next-page request is ignored while a load is in flight`() {
+    let loading = BooksList.loading(showing: BooksPage(ids: [Book.ID(id: "1")], nextPage: 2))
+    var state = AppState()
+    state.booksList = loading
+
+    appReducer(&state, .booksList(.loadNextPage))
+
+    #expect(state.booksList == loading)
+  }
+
+  @Test
   func `bookUpdated stores the book in the entity table`() {
     let id = Book.ID(id: "1")
     let original = sampleBook(id: id, title: "Swift", price: 20)

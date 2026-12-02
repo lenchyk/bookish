@@ -25,36 +25,30 @@ struct BooksListView: View {
     }
   }
 
+  private static let prefetchThreshold = 5
+
   @ViewBuilder
   private var content: some View {
-    switch store.state.booksList {
-    case .initial:
-      ProgressView("Loading books…")
-    case .loading(let showing):
-      if let showing, !showing.ids.isEmpty {
-        bookList(showing)
-      } else {
+    let booksList = store.state.booksList
+    if let page = shownPage(booksList), !page.ids.isEmpty {
+      bookList(page, booksList: booksList)
+    } else {
+      switch booksList {
+      case .initial, .loading:
         ProgressView("Loading books…")
-      }
-    case .list(let page):
-      if page.ids.isEmpty {
+      case .list, .searchResults:
         emptyBooks
-      } else {
-        bookList(page)
-      }
-    case .failed(let message, let showing):
-      if let showing, !showing.ids.isEmpty {
-        bookList(showing)
-      } else {
+      case .failed(let message, _):
         loadFailure(message)
       }
-    case .searchResults(_, let ids):
-      if ids.isEmpty {
-        emptyBooks
-      } else {
-        bookList(BooksPage(ids: ids, nextPage: nil))
-      }
     }
+  }
+
+  private func shownPage(_ booksList: BooksList) -> BooksPage? {
+    if case .searchResults(_, let ids) = booksList {
+      return BooksPage(ids: ids, nextPage: nil)
+    }
+    return booksList.visiblePage
   }
 
   private var emptyBooks: some View {
@@ -77,14 +71,49 @@ struct BooksListView: View {
     }
   }
 
-  private func bookList(_ page: BooksPage) -> some View {
-    List(books(on: page)) { book in
-      NavigationLink {
-        bookDetails(for: book)
-      } label: {
-        BookRowView(book: book)
+  private func bookList(_ page: BooksPage, booksList: BooksList) -> some View {
+    let books = books(on: page)
+    return List {
+      ForEach(books) { book in
+        NavigationLink {
+          bookDetails(for: book)
+        } label: {
+          BookRowView(book: book)
+        }
+        .onAppear {
+          loadNextPageIfNeeded(reaching: book, in: books, page: page)
+        }
+      }
+      if case .loading = booksList, page.nextPage != nil {
+        ProgressView()
+          .frame(maxWidth: .infinity)
       }
     }
+    .safeAreaInset(edge: .bottom) {
+      if case .failed(let message, _) = booksList {
+        nextPageFailure(message, page: page)
+      }
+    }
+  }
+
+  private func nextPageFailure(_ message: String, page: BooksPage) -> some View {
+    HStack {
+      Label(message, systemImage: "exclamationmark.triangle")
+        .font(.footnote)
+      Spacer()
+      Button("Retry") {
+        store.dispatch(.booksList(page.nextPage == nil ? .loadFirstPage : .loadNextPage))
+      }
+    }
+    .padding()
+    .background(.regularMaterial)
+  }
+
+  private func loadNextPageIfNeeded(reaching book: Book, in books: [Book], page: BooksPage) {
+    guard page.nextPage != nil,
+          books.suffix(Self.prefetchThreshold).contains(where: { $0.id == book.id })
+    else { return }
+    store.dispatch(.booksList(.loadNextPage))
   }
 
   @ViewBuilder

@@ -14,6 +14,8 @@ import SwiftData
 final class MockBooksAPIClient: APIClientProtocol {
   var bookToReturn: Book?
   var booksResponseToReturn: BooksResponse?
+  var booksResponsesByPage: [Int: BooksResponse] = [:]
+  var requestedBookPages: [Int] = []
   var customersToReturn: [Customer] = []
   var ordersResponseToReturn: OrdersResponse?
   var orderToReturn: Order?
@@ -31,11 +33,12 @@ final class MockBooksAPIClient: APIClientProtocol {
   }
 
   func getBooks(page: Int, limit: Int) async throws -> BooksResponse {
+    requestedBookPages.append(page)
     if let errorToThrow { throw errorToThrow }
-    guard let booksResponseToReturn else {
+    guard let response = booksResponsesByPage[page] ?? booksResponseToReturn else {
       throw APIError.httpStatus(500)
     }
-    return booksResponseToReturn
+    return response
   }
 
   func updateBook(id: Book.ID, update: BookUpdate) async throws {

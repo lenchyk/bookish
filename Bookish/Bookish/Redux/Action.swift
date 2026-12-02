@@ -13,6 +13,7 @@ enum Action: Equatable {
 
 enum BooksListAction: Equatable {
   case loadFirstPage
+  case loadNextPage
   case pageLoaded(books: [Book], page: Int, hasMore: Bool)
   case failed(String)
 }
