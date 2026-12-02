@@ -1,0 +1,59 @@
+//
+//  BooksReducerTests.swift
+//  BookishTests
+//
+
+import Foundation
+import Testing
+@testable import Bookish
+
+struct BooksReducerTests {
+  @Test
+  func `a book list failure keeps the visible page`() {
+    let page = BooksPage(
+      ids: [Book.ID(id: "1"), Book.ID(id: "2")],
+      nextPage: 3
+    )
+    var state = AppState()
+    state.booksList = .loading(showing: page)
+
+    appReducer(&state, .booksList(.failed("The network dropped")))
+
+    #expect(state.booksList == .failed(message: "The network dropped", showing: page))
+  }
+
+  @Test
+  func `bookUpdated stores the book in the entity table`() {
+    let id = Book.ID(id: "1")
+    let original = sampleBook(id: id, title: "Swift", price: 20)
+    let updated = sampleBook(id: id, title: "Updated Swift", price: 25)
+    let other = sampleBook(id: Book.ID(id: "2"), title: "Clean Code", price: 30)
+    var state = AppState()
+    state.books.byId = [id: original, other.id: other]
+    state.booksList = .list(BooksPage(ids: [id, other.id], nextPage: nil))
+
+    appReducer(&state, .bookUpdated(updated))
+
+    #expect(state.books.byId[id] == updated)
+    #expect(state.books.byId[other.id] == other)
+    #expect(state.booksList == .list(BooksPage(ids: [id, other.id], nextPage: nil)))
+  }
+
+  @Test
+  func `bookDeleted removes the book from the entity table and the book list`() {
+    let id = Book.ID(id: "1")
+    let other = Book.ID(id: "2")
+    var state = AppState()
+    state.books.byId = [
+      id: sampleBook(id: id, title: "Swift", price: 20),
+      other: sampleBook(id: other, title: "Clean Code", price: 30)
+    ]
+    state.booksList = .list(BooksPage(ids: [id, other], nextPage: 2))
+
+    appReducer(&state, .bookDeleted(id))
+
+    #expect(state.books.byId[id] == nil)
+    #expect(state.books.byId[other]?.title == "Clean Code")
+    #expect(state.booksList == .list(BooksPage(ids: [other], nextPage: 2)))
+  }
+}
