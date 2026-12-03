@@ -79,7 +79,7 @@ struct Book: Codable, Identifiable, Equatable {
   }
 }
 
-struct BookUpdate: Encodable {
+struct BookUpdate: Encodable, Equatable {
   let title: String
   let amount: Int
   let publishedYear: Int

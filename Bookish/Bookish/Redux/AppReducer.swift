@@ -43,10 +43,30 @@ func appReducer(_ state: inout AppState, _ action: Action) {
   case .booksList(.searchFailed(let query, let message)):
     guard query == state.searchModeQuery else { break }
     state.booksList = .failed(message: message, showing: nil)
-  case .bookUpdated(let book):
-    state.books.byId[book.id] = book
-  case .bookDeleted(let id):
+  case .bookDetails(let action):
+    bookDetailsReducer(&state, action)
+  }
+}
+
+private func bookDetailsReducer(_ state: inout AppState, _ action: BookDetailsAction) {
+  switch action {
+  case .load(let id):
+    state.bookDetails = .loading(id)
+  case .loaded(let book), .saved(let book):
+    guard book.id == state.bookDetails.bookId else { break }
+    state.books.upsert([book])
+    state.bookDetails = .loaded(book.id)
+  case .save(let id, _):
+    state.bookDetails = .saving(id)
+  case .delete(let id):
+    state.bookDetails = .deleting(id)
+  case .deleted(let id):
+    guard id == state.bookDetails.bookId else { break }
     state.books.byId[id] = nil
     state.booksList = state.booksList.removing(id)
+    state.bookDetails = .deleted(id)
+  case .failed(let id, let message):
+    guard id == state.bookDetails.bookId else { break }
+    state.bookDetails = .failed(id, message: message)
   }
 }

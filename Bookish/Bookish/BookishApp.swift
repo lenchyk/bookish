@@ -11,7 +11,6 @@ import SwiftData
 @main
 struct BookishApp: App {
   private let sharedModelContainer: ModelContainer
-  private let service: BooksApplicationService
   private let store: Store
   private let ordersViewModel: OrdersListViewModel
   private let customersViewModel: CustomersListViewModel
@@ -23,11 +22,13 @@ struct BookishApp: App {
       apiClient: APIClient(),
       cache: CacheStore(modelContainer: container)
     )
-    self.service = service
     store = Store(
       state: AppState(),
       reducer: appReducer,
-      middlewares: [BookListMiddleware(service: service)]
+      middlewares: [
+        BookListMiddleware(service: service),
+        BookDetailsMiddleware(service: service)
+      ]
     )
     ordersViewModel = OrdersListViewModel(service: service)
     customersViewModel = CustomersListViewModel(service: service)
@@ -52,7 +53,6 @@ struct BookishApp: App {
           }
       }
       .environment(store)
-      .environment(\.booksApplicationService, service)
     }
     .modelContext(sharedModelContainer.mainContext)
   }

@@ -7,8 +7,17 @@ import Foundation
 
 enum Action: Equatable {
   case booksList(BooksListAction)
-  case bookUpdated(Book)
-  case bookDeleted(Book.ID)
+  case bookDetails(BookDetailsAction)
+}
+
+enum BookDetailsAction: Equatable {
+  case load(Book.ID)
+  case loaded(Book)
+  case save(Book.ID, BookUpdate)
+  case saved(Book)
+  case delete(Book.ID)
+  case deleted(Book.ID)
+  case failed(Book.ID, message: String)
 }
 
 enum BooksListAction: Equatable {

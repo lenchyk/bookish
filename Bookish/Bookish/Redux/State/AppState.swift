@@ -11,6 +11,7 @@ struct AppState: Equatable {
   var books = Books()
   var booksList: BooksList = .initial
   var searchQuery = ""
+  var bookDetails: BookDetails = .initial
   var authors = Authors()
   var genres = Genres()
   var bookGenres = BookGenres()

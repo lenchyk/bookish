@@ -121,37 +121,41 @@ struct BooksReducerTests {
   }
 
   @Test
-  func `bookUpdated stores the book in the entity table`() {
-    let id = Book.ID(id: "1")
-    let original = sampleBook(id: id, title: "Swift", price: 20)
-    let updated = sampleBook(id: id, title: "Updated Swift", price: 25)
-    let other = sampleBook(id: Book.ID(id: "2"), title: "Clean Code", price: 30)
+  func `book details responses for another book are ignored`() {
+    let open = Book.ID(id: "1")
+    let stale = sampleBook(id: Book.ID(id: "2"), title: "Clean Code", price: 30)
     var state = AppState()
-    state.books.byId = [id: original, other.id: other]
-    state.booksList = .list(BooksPage(ids: [id, other.id], nextPage: nil))
+    state.books.byId = [stale.id: stale]
+    state.booksList = .list(BooksPage(ids: [stale.id], nextPage: nil))
+    state.bookDetails = .loading(open)
+    let before = state
 
-    appReducer(&state, .bookUpdated(updated))
+    appReducer(&state, .bookDetails(.loaded(sampleBook(id: stale.id, title: "Late", price: 1))))
+    appReducer(&state, .bookDetails(.saved(sampleBook(id: stale.id, title: "Late", price: 1))))
+    appReducer(&state, .bookDetails(.deleted(stale.id)))
+    appReducer(&state, .bookDetails(.failed(stale.id, message: "The network dropped")))
 
-    #expect(state.books.byId[id] == updated)
-    #expect(state.books.byId[other.id] == other)
-    #expect(state.booksList == .list(BooksPage(ids: [id, other.id], nextPage: nil)))
+    #expect(state == before)
   }
 
   @Test
-  func `bookDeleted removes the book from the entity table and the book list`() {
+  func `a deleted book is removed from the search results showing it`() {
     let id = Book.ID(id: "1")
     let other = Book.ID(id: "2")
     var state = AppState()
     state.books.byId = [
       id: sampleBook(id: id, title: "Swift", price: 20),
-      other: sampleBook(id: other, title: "Clean Code", price: 30)
+      other: sampleBook(id: other, title: "Swift Again", price: 30)
     ]
-    state.booksList = .list(BooksPage(ids: [id, other], nextPage: 2))
+    state.searchQuery = "Swift"
+    state.booksList = .searchResults(query: "Swift", ids: [id, other])
+    state.bookDetails = .deleting(id)
 
-    appReducer(&state, .bookDeleted(id))
+    appReducer(&state, .bookDetails(.deleted(id)))
 
+    #expect(state.bookDetails == .deleted(id))
     #expect(state.books.byId[id] == nil)
-    #expect(state.books.byId[other]?.title == "Clean Code")
-    #expect(state.booksList == .list(BooksPage(ids: [other], nextPage: 2)))
+    #expect(state.books.byId[other]?.title == "Swift Again")
+    #expect(state.booksList == .searchResults(query: "Swift", ids: [other]))
   }
 }

@@ -9,7 +9,6 @@ import SwiftUI
 
 struct BooksListView: View {
   @Environment(Store.self) private var store
-  @Environment(\.booksApplicationService) private var service
 
   var body: some View {
     NavigationStack {
@@ -84,7 +83,7 @@ struct BooksListView: View {
     return List {
       ForEach(books) { book in
         NavigationLink {
-          bookDetails(for: book)
+          BookDetailsView(bookId: book.id)
         } label: {
           BookRowView(book: book)
         }
@@ -122,20 +121,6 @@ struct BooksListView: View {
           books.suffix(Self.prefetchThreshold).contains(where: { $0.id == book.id })
     else { return }
     store.dispatch(.booksList(.loadNextPage))
-  }
-
-  @ViewBuilder
-  private func bookDetails(for book: Book) -> some View {
-    if let service {
-      BookDetailsView(
-        viewModel: BookDetailsViewModel(
-          bookId: book.id,
-          service: service,
-          onBookChanged: { store.dispatch(.bookUpdated($0)) },
-          onBookDeleted: { store.dispatch(.bookDeleted($0)) }
-        )
-      )
-    }
   }
 
   private func books(on page: BooksPage) -> [Book] {
