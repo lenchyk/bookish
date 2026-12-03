@@ -14,6 +14,8 @@ import SwiftData
 final class MockBooksAPIClient: APIClientProtocol {
   var bookToReturn: Book?
   var booksResponseToReturn: BooksResponse?
+  var booksResponsesByPage: [Int: BooksResponse] = [:]
+  var requestedBookPages: [Int] = []
   var customersToReturn: [Customer] = []
   var ordersResponseToReturn: OrdersResponse?
   var orderToReturn: Order?
@@ -31,11 +33,12 @@ final class MockBooksAPIClient: APIClientProtocol {
   }
 
   func getBooks(page: Int, limit: Int) async throws -> BooksResponse {
+    requestedBookPages.append(page)
     if let errorToThrow { throw errorToThrow }
-    guard let booksResponseToReturn else {
+    guard let response = booksResponsesByPage[page] ?? booksResponseToReturn else {
       throw APIError.httpStatus(500)
     }
-    return booksResponseToReturn
+    return response
   }
 
   func updateBook(id: Book.ID, update: BookUpdate) async throws {
@@ -211,7 +214,7 @@ struct BookishApplicationServiceTests {
   }
 
   @Test
-  func `deleteBook removes the row from cache and the list ViewModel`() async throws {
+  func `deleteBook removes the row from cache and the book list`() async throws {
     let container = try makeContainer()
     let api = MockBooksAPIClient()
     let book = sampleBook(id: Book.ID(id: "1"), title: "Swift", price: 20)
@@ -223,15 +226,22 @@ struct BookishApplicationServiceTests {
     )
     _ = try await sut.getBook(by: Book.ID(id: "1"))
 
-    let viewModel = BooksListViewModel(service: sut)
-    viewModel.books = [book]
+    var state = AppState()
+    state.books.byId[book.id] = book
+    state.booksList = .list(BooksPage(ids: [book.id], nextPage: nil))
+    let store = Store(state: state, reducer: appReducer, middlewares: [])
+    let details = BookDetailsViewModel(
+      bookId: book.id,
+      service: sut,
+      onBookDeleted: { store.dispatch(.bookDeleted($0)) }
+    )
 
-    try await sut.deleteBook(id: Book.ID(id: "1"))
-    viewModel.removeBook(id: Book.ID(id: "1"))
+    await details.deleteBook()
 
-    #expect(api.deletedIDs == [Book.ID(id: "1")])
-    #expect(try await sut.getCachedBook(id: Book.ID(id: "1")) == nil)
-    #expect(viewModel.books.isEmpty)
+    #expect(api.deletedIDs == [book.id])
+    #expect(try await sut.getCachedBook(id: book.id) == nil)
+    #expect(store.state.books.byId[book.id] == nil)
+    #expect(store.state.booksList == .list(BooksPage(ids: [], nextPage: nil)))
   }
 
   @Test
@@ -246,13 +256,15 @@ struct BookishApplicationServiceTests {
       apiClient: api,
       cache: CacheStore(modelContainer: container)
     )
-    let listViewModel = BooksListViewModel(service: sut)
-    listViewModel.books = [original, other]
+    var state = AppState()
+    state.books.byId = [original.id: original, other.id: other]
+    state.booksList = .list(BooksPage(ids: [original.id, other.id], nextPage: nil))
+    let store = Store(state: state, reducer: appReducer, middlewares: [])
 
     let details = BookDetailsViewModel(
       bookId: Book.ID(id: "1"),
       service: sut,
-      onBookChanged: { listViewModel.replaceBook($0) }
+      onBookChanged: { store.dispatch(.bookUpdated($0)) }
     )
     details.title = "Updated Swift"
     details.amount = "3"
@@ -263,8 +275,9 @@ struct BookishApplicationServiceTests {
 
     await details.save()
 
-    #expect(listViewModel.books.map(\.title) == ["Updated Swift", "Clean Code"])
-    #expect(listViewModel.books.count == 2)
+    #expect(store.state.books.byId[original.id]?.title == "Updated Swift")
+    #expect(store.state.books.byId[other.id]?.title == "Clean Code")
+    #expect(store.state.booksList == .list(BooksPage(ids: [original.id, other.id], nextPage: nil)))
   }
 
   @Test

@@ -9,7 +9,7 @@ import Foundation
 
 struct AppState: Equatable {
   var books = Books()
-  var booksList: BooksList = .idle
+  var booksList: BooksList = .initial
   var bookSearch: BookSearch = .search("")
   var authors = Authors()
   var genres = Genres()
