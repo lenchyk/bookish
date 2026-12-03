@@ -121,21 +121,50 @@ struct BooksReducerTests {
   }
 
   @Test
-  func `book details responses for another book are ignored`() {
+  func `book details responses for another book leave the open screen alone`() {
     let open = Book.ID(id: "1")
-    let stale = sampleBook(id: Book.ID(id: "2"), title: "Clean Code", price: 30)
+    let stale = Book.ID(id: "2")
     var state = AppState()
-    state.books.byId = [stale.id: stale]
-    state.booksList = .list(BooksPage(ids: [stale.id], nextPage: nil))
     state.bookDetails = .loading(open)
-    let before = state
 
-    appReducer(&state, .bookDetails(.loaded(sampleBook(id: stale.id, title: "Late", price: 1))))
-    appReducer(&state, .bookDetails(.saved(sampleBook(id: stale.id, title: "Late", price: 1))))
-    appReducer(&state, .bookDetails(.deleted(stale.id)))
-    appReducer(&state, .bookDetails(.failed(stale.id, message: "The network dropped")))
+    appReducer(&state, .bookDetails(.loaded(sampleBook(id: stale, title: "Late", price: 1))))
+    appReducer(&state, .bookDetails(.saved(sampleBook(id: stale, title: "Late", price: 1))))
+    appReducer(&state, .bookDetails(.deleted(stale)))
+    appReducer(&state, .bookDetails(.failed(stale, message: "The network dropped")))
 
-    #expect(state == before)
+    #expect(state.bookDetails == .loading(open))
+  }
+
+  @Test
+  func `a late save or delete for a book no longer open still reaches the book list`() {
+    let open = Book.ID(id: "1")
+    let saved = sampleBook(id: Book.ID(id: "2"), title: "Clean Code", price: 30)
+    let deleted = sampleBook(id: Book.ID(id: "3"), title: "Refactoring", price: 40)
+    var state = AppState()
+    state.books.byId = [saved.id: saved, deleted.id: deleted]
+    state.booksList = .list(BooksPage(ids: [saved.id, deleted.id], nextPage: nil))
+    state.bookDetails = .loaded(open)
+
+    appReducer(&state, .bookDetails(.saved(sampleBook(id: saved.id, title: "Clean Code 2", price: 30))))
+    appReducer(&state, .bookDetails(.deleted(deleted.id)))
+
+    #expect(state.books.byId[saved.id]?.title == "Clean Code 2")
+    #expect(state.books.byId[deleted.id] == nil)
+    #expect(state.booksList == .list(BooksPage(ids: [saved.id], nextPage: nil)))
+    #expect(state.bookDetails == .loaded(open))
+  }
+
+  @Test
+  func `book changes are ignored while a request for the book is in flight`() {
+    let id = Book.ID(id: "1")
+    var state = AppState()
+    state.bookDetails = .deleting(id)
+
+    appReducer(&state, .bookDetails(.save(id, sampleUpdate(title: "Updated Swift"))))
+    appReducer(&state, .bookDetails(.delete(id)))
+    appReducer(&state, .bookDetails(.loaded(sampleBook(id: id, title: "Swift", price: 20))))
+
+    #expect(state.bookDetails == .deleting(id))
   }
 
   @Test

@@ -25,11 +25,13 @@ final class BookDetailsMiddleware: Middleware {
         .loaded(try await self.service.getBook(by: id))
       }
     case .bookDetails(.save(let id, let update)):
+      guard state.bookDetails != previous.bookDetails else { return nil }
       return perform(for: id, dispatch: dispatch) {
         try await self.service.updateBook(id: id, update: update)
         return .saved(try await self.service.getBook(by: id))
       }
     case .bookDetails(.delete(let id)):
+      guard state.bookDetails != previous.bookDetails else { return nil }
       return perform(for: id, dispatch: dispatch) {
         try await self.service.deleteBook(id: id)
         return .deleted(id)

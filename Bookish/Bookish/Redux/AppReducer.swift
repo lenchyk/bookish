@@ -52,21 +52,36 @@ private func bookDetailsReducer(_ state: inout AppState, _ action: BookDetailsAc
   switch action {
   case .load(let id):
     state.bookDetails = .loading(id)
-  case .loaded(let book), .saved(let book):
-    guard book.id == state.bookDetails.bookId else { break }
+  case .loaded(let book):
     state.books.upsert([book])
-    state.bookDetails = .loaded(book.id)
+    if state.bookDetails == .loading(book.id) {
+      state.bookDetails = .loaded(book.id)
+    }
   case .save(let id, _):
-    state.bookDetails = .saving(id)
+    if state.bookDetails.acceptsChanges(to: id) {
+      state.bookDetails = .saving(id)
+    }
+  case .saved(let book):
+    state.books.upsert([book])
+    if state.bookDetails == .saving(book.id) {
+      state.bookDetails = .loaded(book.id)
+    }
   case .delete(let id):
-    state.bookDetails = .deleting(id)
+    if state.bookDetails.acceptsChanges(to: id) {
+      state.bookDetails = .deleting(id)
+    }
   case .deleted(let id):
-    guard id == state.bookDetails.bookId else { break }
     state.books.byId[id] = nil
     state.booksList = state.booksList.removing(id)
-    state.bookDetails = .deleted(id)
+    if state.bookDetails == .deleting(id) {
+      state.bookDetails = .deleted(id)
+    }
   case .failed(let id, let message):
-    guard id == state.bookDetails.bookId else { break }
-    state.bookDetails = .failed(id, message: message)
+    switch state.bookDetails {
+    case .loading(id), .saving(id), .deleting(id):
+      state.bookDetails = .failed(id, message: message)
+    case .initial, .loading, .loaded, .saving, .deleting, .deleted, .failed:
+      break
+    }
   }
 }

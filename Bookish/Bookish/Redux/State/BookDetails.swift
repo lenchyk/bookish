@@ -23,4 +23,13 @@ enum BookDetails: Equatable {
       id
     }
   }
+
+  func acceptsChanges(to id: Book.ID) -> Bool {
+    switch self {
+    case .loaded(id), .failed(id, _):
+      true
+    case .initial, .loading, .loaded, .saving, .deleting, .deleted, .failed:
+      false
+    }
+  }
 }

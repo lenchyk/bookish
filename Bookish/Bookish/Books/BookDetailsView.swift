@@ -31,12 +31,7 @@ struct BookDetailsView: View {
   }
 
   private var canEdit: Bool {
-    switch details {
-    case .loaded, .failed:
-      true
-    case .initial, .loading, .saving, .deleting, .deleted:
-      false
-    }
+    book != nil && details.acceptsChanges(to: bookId)
   }
 
   var body: some View {
@@ -149,13 +144,13 @@ struct BookDetailsView: View {
     .task {
       store.dispatch(.bookDetails(.load(bookId)))
     }
-    .onChange(of: details) { _, details in
-      switch details {
-      case .loaded:
+    .onChange(of: details) { previous, details in
+      switch (previous, details) {
+      case (.loading, .loaded), (.loading, .failed), (.saving, .loaded):
         fillFields()
-      case .deleted:
+      case (_, .deleted):
         dismiss()
-      case .initial, .loading, .saving, .deleting, .failed:
+      default:
         break
       }
     }

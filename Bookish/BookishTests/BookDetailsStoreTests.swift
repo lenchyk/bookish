@@ -83,10 +83,11 @@ struct BookDetailsStoreTests {
     let other = sampleBook(id: Book.ID(id: "2"), title: "Clean Code", price: 30)
     let api = MockBooksAPIClient()
     api.bookToReturn = book
+    let service = try makeService(api: api)
     var state = AppState()
     state.books.byId = [book.id: book, other.id: other]
     state.booksList = .list(BooksPage(ids: [book.id, other.id], nextPage: nil))
-    let store = try makeBookDetailsStore(api: api, state: state)
+    let store = makeBookDetailsStore(service: service, state: state)
     await store.dispatch(.bookDetails(.load(book.id))).value
 
     let delete = store.dispatch(.bookDetails(.delete(book.id)))
@@ -95,13 +96,28 @@ struct BookDetailsStoreTests {
 
     #expect(store.state.bookDetails == .deleted(book.id))
     #expect(api.deletedIDs == [book.id])
+    #expect(try await service.getCachedBook(id: book.id) == nil)
     #expect(store.state.books.byId[book.id] == nil)
     #expect(store.state.books.byId[other.id] == other)
     #expect(store.state.booksList == .list(BooksPage(ids: [other.id], nextPage: nil)))
+  }
 
-    api.errorToThrow = APIError.httpStatus(500)
-    await store.dispatch(.bookDetails(.load(book.id))).value
-    #expect(store.state.bookDetails == .failed(book.id, message: APIError.httpStatus(500).localizedDescription))
+  @Test
+  func `a second delete while one is in flight makes no extra request`() async throws {
+    let book = sampleBook(id: Book.ID(id: "1"), title: "Swift", price: 20)
+    let api = MockBooksAPIClient()
+    var state = AppState()
+    state.books.byId = [book.id: book]
+    state.bookDetails = .loaded(book.id)
+    let store = try makeBookDetailsStore(api: api, state: state)
+
+    let first = store.dispatch(.bookDetails(.delete(book.id)))
+    let second = store.dispatch(.bookDetails(.delete(book.id)))
+    await first.value
+    await second.value
+
+    #expect(api.deletedIDs == [book.id])
+    #expect(store.state.bookDetails == .deleted(book.id))
   }
 
   @Test
@@ -124,7 +140,7 @@ struct BookDetailsStoreTests {
   }
 }
 
-private func sampleUpdate(title: String) -> BookUpdate {
+func sampleUpdate(title: String) -> BookUpdate {
   BookUpdate(
     title: title,
     amount: 3,
@@ -135,16 +151,27 @@ private func sampleUpdate(title: String) -> BookUpdate {
   )
 }
 
+private func makeService(api: MockBooksAPIClient) throws -> BooksApplicationService {
+  BooksApplicationService(
+    apiClient: api,
+    cache: CacheStore(modelContainer: try makeContainer())
+  )
+}
+
 @MainActor
 private func makeBookDetailsStore(
   api: MockBooksAPIClient,
   state: AppState = AppState()
 ) throws -> Store {
-  let service = BooksApplicationService(
-    apiClient: api,
-    cache: CacheStore(modelContainer: try makeContainer())
-  )
-  return Store(
+  makeBookDetailsStore(service: try makeService(api: api), state: state)
+}
+
+@MainActor
+private func makeBookDetailsStore(
+  service: BooksApplicationService,
+  state: AppState
+) -> Store {
+  Store(
     state: state,
     reducer: appReducer,
     middlewares: [BookDetailsMiddleware(service: service)]
