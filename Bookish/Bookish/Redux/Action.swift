@@ -12,8 +12,11 @@ enum Action: Equatable {
 }
 
 enum BooksListAction: Equatable {
-  case loadFirstPage
+  case refresh
   case loadNextPage
   case pageLoaded(books: [Book], page: Int, hasMore: Bool)
   case failed(String)
+  case queryChanged(String)
+  case searchLoaded(query: String, books: [Book])
+  case searchFailed(query: String, message: String)
 }

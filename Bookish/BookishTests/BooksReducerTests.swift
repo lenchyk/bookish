@@ -49,6 +49,78 @@ struct BooksReducerTests {
   }
 
   @Test
+  func `a third character after trimming enters search mode`() {
+    let page = BooksPage(ids: [Book.ID(id: "1")], nextPage: 2)
+    var state = AppState()
+    state.booksList = .list(page)
+
+    appReducer(&state, .booksList(.queryChanged("  Sw  ")))
+
+    #expect(state.searchQuery == "  Sw  ")
+    #expect(state.booksList == .list(page))
+
+    appReducer(&state, .booksList(.queryChanged("  Swi  ")))
+
+    #expect(state.searchQuery == "  Swi  ")
+    #expect(state.booksList == .loading(showing: nil))
+  }
+
+  @Test
+  func `query changes under three characters leave the book list untouched`() {
+    let loading = BooksList.loading(showing: BooksPage(ids: [Book.ID(id: "1")], nextPage: 2))
+    var state = AppState()
+    state.booksList = loading
+
+    appReducer(&state, .booksList(.queryChanged("S")))
+    appReducer(&state, .booksList(.queryChanged(" Sw ")))
+    appReducer(&state, .booksList(.queryChanged("")))
+
+    #expect(state.booksList == loading)
+  }
+
+  @Test
+  func `a search result for an older query is dropped`() {
+    let book = sampleBook(id: Book.ID(id: "1"), title: "Swift", price: 20)
+    var state = AppState()
+    state.searchQuery = " Swif "
+    state.booksList = .loading(showing: nil)
+
+    appReducer(&state, .booksList(.searchLoaded(query: "Swi", books: [book])))
+
+    #expect(state.booksList == .loading(showing: nil))
+
+    appReducer(&state, .booksList(.searchLoaded(query: "Swif", books: [book])))
+
+    #expect(state.booksList == .searchResults(query: "Swif", ids: [book.id]))
+    #expect(state.books.byId[book.id] == book)
+  }
+
+  @Test
+  func `a book list page is dropped in search mode`() {
+    let book = sampleBook(id: Book.ID(id: "1"), title: "Swift", price: 20)
+    var state = AppState()
+    state.searchQuery = "Swift"
+    state.booksList = .loading(showing: nil)
+
+    appReducer(&state, .booksList(.pageLoaded(books: [book], page: 1, hasMore: true)))
+
+    #expect(state.booksList == .loading(showing: nil))
+    #expect(state.books.byId.isEmpty)
+  }
+
+  @Test
+  func `a book list failure is dropped in search mode`() {
+    let results = BooksList.searchResults(query: "Swift", ids: [Book.ID(id: "1")])
+    var state = AppState()
+    state.searchQuery = "Swift"
+    state.booksList = results
+
+    appReducer(&state, .booksList(.failed("The network dropped")))
+
+    #expect(state.booksList == results)
+  }
+
+  @Test
   func `bookUpdated stores the book in the entity table`() {
     let id = Book.ID(id: "1")
     let original = sampleBook(id: id, title: "Swift", price: 20)

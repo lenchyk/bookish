@@ -10,7 +10,7 @@ import Foundation
 struct AppState: Equatable {
   var books = Books()
   var booksList: BooksList = .initial
-  var bookSearch: BookSearch = .search("")
+  var searchQuery = ""
   var authors = Authors()
   var genres = Genres()
   var bookGenres = BookGenres()
@@ -20,4 +20,13 @@ struct AppState: Equatable {
   var orders = Orders()
   var ordersList = OrdersList()
   var orderDetails = OrderDetails()
+}
+
+extension AppState {
+  static let searchModeMinimumLength = 3
+
+  var searchModeQuery: String? {
+    let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    return query.count >= Self.searchModeMinimumLength ? query : nil
+  }
 }

@@ -15,14 +15,22 @@ struct BooksListView: View {
     NavigationStack {
       content
         .refreshable {
-          await store.dispatch(.booksList(.loadFirstPage)).value
+          await store.dispatch(.booksList(.refresh)).value
         }
         .navigationTitle("Books")
         .task {
           guard case .initial = store.state.booksList else { return }
-          await store.dispatch(.booksList(.loadFirstPage)).value
+          await store.dispatch(.booksList(.refresh)).value
         }
+        .searchable(text: searchQuery, prompt: "Search for a book...")
     }
+  }
+
+  private var searchQuery: Binding<String> {
+    Binding(
+      get: { store.state.searchQuery },
+      set: { store.dispatch(.booksList(.queryChanged($0))) }
+    )
   }
 
   private static let prefetchThreshold = 5
@@ -55,7 +63,7 @@ struct BooksListView: View {
     ContentUnavailableView(
       "No books",
       systemImage: "book",
-      description: Text("Pull to refresh.")
+      description: Text("Pull to refresh or try a different search.")
     )
   }
 
@@ -66,7 +74,7 @@ struct BooksListView: View {
       Text(message)
     } actions: {
       Button("Retry") {
-        store.dispatch(.booksList(.loadFirstPage))
+        store.dispatch(.booksList(.refresh))
       }
     }
   }
@@ -102,7 +110,7 @@ struct BooksListView: View {
         .font(.footnote)
       Spacer()
       Button("Retry") {
-        store.dispatch(.booksList(page.nextPage == nil ? .loadFirstPage : .loadNextPage))
+        store.dispatch(.booksList(page.nextPage == nil ? .refresh : .loadNextPage))
       }
     }
     .padding()

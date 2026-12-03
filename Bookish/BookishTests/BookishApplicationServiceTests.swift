@@ -20,6 +20,7 @@ final class MockBooksAPIClient: APIClientProtocol {
   var ordersResponseToReturn: OrdersResponse?
   var orderToReturn: Order?
   var searchResults: [Book] = []
+  var searchedQueries: [String] = []
   var errorToThrow: Error?
   var searchError: Error?
   var deletedIDs: [Book.ID] = []
@@ -46,6 +47,7 @@ final class MockBooksAPIClient: APIClientProtocol {
   }
 
   func search(query: String) async throws -> [Book] {
+    searchedQueries.append(query)
     if let searchError { throw searchError }
     if let errorToThrow { throw errorToThrow }
     return searchResults
