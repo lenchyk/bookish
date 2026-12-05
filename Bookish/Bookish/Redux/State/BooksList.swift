@@ -64,7 +64,7 @@ func reducer(state: BooksList, action: Action, searchQuery: SearchQuery) -> Book
       return state
     }
   case .booksList(.pageLoaded(let books, let page, let hasMore)):
-    guard searchQuery.modeQuery == nil else { return state }
+    guard searchQuery.searchModeQuery == nil else { return state }
     var ids = page == 1 ? [] : state.visiblePage?.ids ?? []
     var seen = Set(ids)
     for book in books where seen.insert(book.id).inserted {
@@ -72,16 +72,16 @@ func reducer(state: BooksList, action: Action, searchQuery: SearchQuery) -> Book
     }
     return .list(BooksPage(ids: ids, nextPage: hasMore ? page + 1 : nil))
   case .booksList(.failed(let message)):
-    guard searchQuery.modeQuery == nil else { return state }
+    guard searchQuery.searchModeQuery == nil else { return state }
     return .failed(message: message, showing: state.visiblePage)
   case .booksList(.queryChanged(let query)):
-    guard SearchQuery(text: query).modeQuery != searchQuery.modeQuery else { return state }
+    guard SearchQuery(text: query).searchModeQuery != searchQuery.searchModeQuery else { return state }
     return .loading(showing: nil)
   case .booksList(.searchLoaded(let query, let books)):
-    guard query == searchQuery.modeQuery else { return state }
+    guard query == searchQuery.searchModeQuery else { return state }
     return .searchResults(query: query, ids: books.map(\.id))
   case .booksList(.searchFailed(let query, let message)):
-    guard query == searchQuery.modeQuery else { return state }
+    guard query == searchQuery.searchModeQuery else { return state }
     return .failed(message: message, showing: nil)
   case .bookDetails(.deleted(let id)):
     return state.removing(id)

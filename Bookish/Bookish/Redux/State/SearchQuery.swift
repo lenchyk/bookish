@@ -11,7 +11,7 @@ struct SearchQuery: Equatable {
 
   let text: String
 
-  var modeQuery: String? {
+  var searchModeQuery: String? {
     let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
     return query.count >= Self.searchModeMinimumLength ? query : nil
   }

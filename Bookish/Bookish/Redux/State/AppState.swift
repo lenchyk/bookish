@@ -41,7 +41,7 @@ struct AppState: Equatable {
 
 extension AppState {
   var searchModeQuery: String? {
-    searchQuery.modeQuery
+    searchQuery.searchModeQuery
   }
 }
 
