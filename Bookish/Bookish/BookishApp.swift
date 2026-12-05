@@ -23,8 +23,8 @@ struct BookishApp: App {
       cache: CacheStore(modelContainer: container)
     )
     store = Store(
-      state: AppState(),
-      reducer: appReducer,
+      state: .initial,
+      reducer: reducer(state:action:),
       middlewares: [
         BookListMiddleware(service: service),
         BookDetailsMiddleware(service: service)

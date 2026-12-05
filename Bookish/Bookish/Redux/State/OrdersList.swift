@@ -8,6 +8,12 @@
 import Foundation
 
 struct OrdersList: Equatable {
-  var ids: [Order.ID] = []
-  var loadingState: LoadingState = .idle
+  static let initial = OrdersList(ids: [], loadingState: .idle)
+
+  let ids: [Order.ID]
+  let loadingState: LoadingState
+}
+
+func reducer(state: OrdersList, action: Action) -> OrdersList {
+  state
 }

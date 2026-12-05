@@ -21,12 +21,12 @@ protocol Middleware {
 final class Store {
   private(set) var state: AppState
 
-  private let reducer: (inout AppState, Action) -> Void
+  private let reducer: (AppState, Action) -> AppState
   private let middlewares: [any Middleware]
 
   init(
     state: AppState,
-    reducer: @escaping (inout AppState, Action) -> Void,
+    reducer: @escaping (AppState, Action) -> AppState,
     middlewares: [any Middleware]
   ) {
     self.state = state
@@ -37,8 +37,7 @@ final class Store {
   @discardableResult
   func dispatch(_ action: Action) -> Task<Void, Never> {
     let previous = state
-    var updated = state
-    reducer(&updated, action)
+    let updated = reducer(state, action)
     state = updated
     let tasks = middlewares.compactMap { middleware in
       middleware.handle(action, updated, previous: previous) { action in

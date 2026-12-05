@@ -8,5 +8,11 @@
 import Foundation
 
 struct Customers: Equatable {
-  var byId: [Customer.ID: Customer] = [:]
+  static let initial = Customers(byId: [:])
+
+  let byId: [Customer.ID: Customer]
+}
+
+func reducer(state: Customers, action: Action) -> Customers {
+  state
 }

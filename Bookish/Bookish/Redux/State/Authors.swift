@@ -8,6 +8,12 @@
 import Foundation
 
 struct Authors: Equatable {
-  var byId: [Author.ID: Author] = [:]
-  var books: [Author.ID: [Book.ID]] = [:]
+  static let initial = Authors(byId: [:], books: [:])
+
+  let byId: [Author.ID: Author]
+  let books: [Author.ID: [Book.ID]]
+}
+
+func reducer(state: Authors, action: Action) -> Authors {
+  state
 }
