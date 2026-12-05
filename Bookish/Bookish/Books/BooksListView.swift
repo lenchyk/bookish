@@ -9,20 +9,27 @@ import SwiftUI
 
 struct BooksListView: View {
   @Environment(Store.self) private var store
-  @Environment(\.booksApplicationService) private var service
 
   var body: some View {
     NavigationStack {
       content
         .refreshable {
-          await store.dispatch(.booksList(.loadFirstPage)).value
+          await store.dispatch(.booksList(.refresh)).value
         }
         .navigationTitle("Books")
         .task {
           guard case .initial = store.state.booksList else { return }
-          await store.dispatch(.booksList(.loadFirstPage)).value
+          await store.dispatch(.booksList(.refresh)).value
         }
+        .searchable(text: searchQuery, prompt: "Search for a book...")
     }
+  }
+
+  private var searchQuery: Binding<String> {
+    Binding(
+      get: { store.state.searchQuery },
+      set: { store.dispatch(.booksList(.queryChanged($0))) }
+    )
   }
 
   private static let prefetchThreshold = 5
@@ -55,7 +62,7 @@ struct BooksListView: View {
     ContentUnavailableView(
       "No books",
       systemImage: "book",
-      description: Text("Pull to refresh.")
+      description: Text("Pull to refresh or try a different search.")
     )
   }
 
@@ -66,7 +73,7 @@ struct BooksListView: View {
       Text(message)
     } actions: {
       Button("Retry") {
-        store.dispatch(.booksList(.loadFirstPage))
+        store.dispatch(.booksList(.refresh))
       }
     }
   }
@@ -76,7 +83,7 @@ struct BooksListView: View {
     return List {
       ForEach(books) { book in
         NavigationLink {
-          bookDetails(for: book)
+          BookDetailsView(bookId: book.id)
         } label: {
           BookRowView(book: book)
         }
@@ -102,7 +109,7 @@ struct BooksListView: View {
         .font(.footnote)
       Spacer()
       Button("Retry") {
-        store.dispatch(.booksList(page.nextPage == nil ? .loadFirstPage : .loadNextPage))
+        store.dispatch(.booksList(page.nextPage == nil ? .refresh : .loadNextPage))
       }
     }
     .padding()
@@ -114,20 +121,6 @@ struct BooksListView: View {
           books.suffix(Self.prefetchThreshold).contains(where: { $0.id == book.id })
     else { return }
     store.dispatch(.booksList(.loadNextPage))
-  }
-
-  @ViewBuilder
-  private func bookDetails(for book: Book) -> some View {
-    if let service {
-      BookDetailsView(
-        viewModel: BookDetailsViewModel(
-          bookId: book.id,
-          service: service,
-          onBookChanged: { store.dispatch(.bookUpdated($0)) },
-          onBookDeleted: { store.dispatch(.bookDeleted($0)) }
-        )
-      )
-    }
   }
 
   private func books(on page: BooksPage) -> [Book] {
