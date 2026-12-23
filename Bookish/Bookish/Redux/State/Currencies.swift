@@ -8,5 +8,11 @@
 import Foundation
 
 struct Currencies: Equatable {
-  var byId: [Currency.ID: Currency] = [:]
+  static let initial = Currencies(byId: [:])
+
+  let byId: [Currency.ID: Currency]
+}
+
+func reducer(state: Currencies, action: Action) -> Currencies {
+  state
 }

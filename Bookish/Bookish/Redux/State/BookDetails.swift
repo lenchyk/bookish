@@ -33,3 +33,29 @@ enum BookDetails: Equatable {
     }
   }
 }
+
+func reducer(state: BookDetails, action: Action) -> BookDetails {
+  switch action {
+  case .bookDetails(.load(let id)):
+    .loading(id)
+  case .bookDetails(.loaded(let book)):
+    state == .loading(book.id) ? .loaded(book.id) : state
+  case .bookDetails(.save(let id, _)):
+    state.acceptsChanges(to: id) ? .saving(id) : state
+  case .bookDetails(.saved(let book)):
+    state == .saving(book.id) ? .loaded(book.id) : state
+  case .bookDetails(.delete(let id)):
+    state.acceptsChanges(to: id) ? .deleting(id) : state
+  case .bookDetails(.deleted(let id)):
+    state == .deleting(id) ? .deleted(id) : state
+  case .bookDetails(.failed(let id, let message)):
+    switch state {
+    case .loading(id), .saving(id), .deleting(id):
+      .failed(id, message: message)
+    case .initial, .loading, .loaded, .saving, .deleting, .deleted, .failed:
+      state
+    }
+  case .booksList:
+    state
+  }
+}

@@ -27,7 +27,7 @@ struct BooksListView: View {
 
   private var searchQuery: Binding<String> {
     Binding(
-      get: { store.state.searchQuery },
+      get: { store.state.searchQuery.text },
       set: { store.dispatch(.booksList(.queryChanged($0))) }
     )
   }

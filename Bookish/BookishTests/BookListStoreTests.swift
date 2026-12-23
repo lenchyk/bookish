@@ -279,8 +279,8 @@ private func makeBookListStore(
     cache: CacheStore(modelContainer: try makeContainer())
   )
   return Store(
-    state: AppState(),
-    reducer: appReducer,
+    state: .initial,
+    reducer: reducer(state:action:),
     middlewares: [BookListMiddleware(service: service, sleep: sleep)]
   )
 }

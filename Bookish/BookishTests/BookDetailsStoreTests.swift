@@ -43,10 +43,11 @@ struct BookDetailsStoreTests {
     let other = sampleBook(id: Book.ID(id: "2"), title: "Clean Code", price: 30, authorName: "Robert Martin")
     let api = MockBooksAPIClient()
     api.bookToReturn = sampleBook(id: original.id, title: "Updated Swift", price: 20)
-    var state = AppState()
-    state.books.byId = [original.id: original, other.id: other]
-    state.booksList = .list(BooksPage(ids: [original.id, other.id], nextPage: nil))
-    state.bookDetails = .loaded(original.id)
+    let state = makeState(
+      books: [original, other],
+      booksList: .list(BooksPage(ids: [original.id, other.id], nextPage: nil)),
+      bookDetails: .loaded(original.id)
+    )
     let store = try makeBookDetailsStore(api: api, state: state)
 
     let save = store.dispatch(.bookDetails(.save(original.id, sampleUpdate(title: "Updated Swift"))))
@@ -66,9 +67,7 @@ struct BookDetailsStoreTests {
     let api = MockBooksAPIClient()
     let error = APIError.httpStatus(500)
     api.errorToThrow = error
-    var state = AppState()
-    state.books.byId = [book.id: book]
-    state.bookDetails = .loaded(book.id)
+    let state = makeState(books: [book], bookDetails: .loaded(book.id))
     let store = try makeBookDetailsStore(api: api, state: state)
 
     await store.dispatch(.bookDetails(.save(book.id, sampleUpdate(title: "Updated Swift")))).value
@@ -84,9 +83,10 @@ struct BookDetailsStoreTests {
     let api = MockBooksAPIClient()
     api.bookToReturn = book
     let service = try makeService(api: api)
-    var state = AppState()
-    state.books.byId = [book.id: book, other.id: other]
-    state.booksList = .list(BooksPage(ids: [book.id, other.id], nextPage: nil))
+    let state = makeState(
+      books: [book, other],
+      booksList: .list(BooksPage(ids: [book.id, other.id], nextPage: nil))
+    )
     let store = makeBookDetailsStore(service: service, state: state)
     await store.dispatch(.bookDetails(.load(book.id))).value
 
@@ -106,9 +106,7 @@ struct BookDetailsStoreTests {
   func `a second delete while one is in flight makes no extra request`() async throws {
     let book = sampleBook(id: Book.ID(id: "1"), title: "Swift", price: 20)
     let api = MockBooksAPIClient()
-    var state = AppState()
-    state.books.byId = [book.id: book]
-    state.bookDetails = .loaded(book.id)
+    let state = makeState(books: [book], bookDetails: .loaded(book.id))
     let store = try makeBookDetailsStore(api: api, state: state)
 
     let first = store.dispatch(.bookDetails(.delete(book.id)))
@@ -126,10 +124,11 @@ struct BookDetailsStoreTests {
     let api = MockBooksAPIClient()
     let error = APIError.httpStatus(500)
     api.errorToThrow = error
-    var state = AppState()
-    state.books.byId = [book.id: book]
-    state.booksList = .list(BooksPage(ids: [book.id], nextPage: nil))
-    state.bookDetails = .loaded(book.id)
+    let state = makeState(
+      books: [book],
+      booksList: .list(BooksPage(ids: [book.id], nextPage: nil)),
+      bookDetails: .loaded(book.id)
+    )
     let store = try makeBookDetailsStore(api: api, state: state)
 
     await store.dispatch(.bookDetails(.delete(book.id))).value
@@ -161,7 +160,7 @@ private func makeService(api: MockBooksAPIClient) throws -> BooksApplicationServ
 @MainActor
 private func makeBookDetailsStore(
   api: MockBooksAPIClient,
-  state: AppState = AppState()
+  state: AppState = .initial
 ) throws -> Store {
   makeBookDetailsStore(service: try makeService(api: api), state: state)
 }
@@ -173,7 +172,7 @@ private func makeBookDetailsStore(
 ) -> Store {
   Store(
     state: state,
-    reducer: appReducer,
+    reducer: reducer(state:action:),
     middlewares: [BookDetailsMiddleware(service: service)]
   )
 }

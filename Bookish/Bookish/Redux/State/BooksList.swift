@@ -8,8 +8,8 @@
 import Foundation
 
 struct BooksPage: Equatable {
-  var ids: [Book.ID]
-  var nextPage: Int?
+  let ids: [Book.ID]
+  let nextPage: Int?
 }
 
 enum BooksList: Equatable {
@@ -49,5 +49,43 @@ enum BooksList: Equatable {
 extension BooksPage {
   func removing(_ id: Book.ID) -> BooksPage {
     BooksPage(ids: ids.filter { $0 != id }, nextPage: nextPage)
+  }
+}
+
+func reducer(state: BooksList, action: Action, searchQuery: SearchQuery) -> BooksList {
+  switch action {
+  case .booksList(.refresh):
+    return .loading(showing: state.visiblePage)
+  case .booksList(.loadNextPage):
+    switch state {
+    case .list(let page), .failed(_, let page?):
+      return page.nextPage != nil ? .loading(showing: page) : state
+    case .initial, .loading, .failed, .searchResults:
+      return state
+    }
+  case .booksList(.pageLoaded(let books, let page, let hasMore)):
+    guard searchQuery.searchModeQuery == nil else { return state }
+    var ids = page == 1 ? [] : state.visiblePage?.ids ?? []
+    var seen = Set(ids)
+    for book in books where seen.insert(book.id).inserted {
+      ids.append(book.id)
+    }
+    return .list(BooksPage(ids: ids, nextPage: hasMore ? page + 1 : nil))
+  case .booksList(.failed(let message)):
+    guard searchQuery.searchModeQuery == nil else { return state }
+    return .failed(message: message, showing: state.visiblePage)
+  case .booksList(.queryChanged(let query)):
+    guard SearchQuery(text: query).searchModeQuery != searchQuery.searchModeQuery else { return state }
+    return .loading(showing: nil)
+  case .booksList(.searchLoaded(let query, let books)):
+    guard query == searchQuery.searchModeQuery else { return state }
+    return .searchResults(query: query, ids: books.map(\.id))
+  case .booksList(.searchFailed(let query, let message)):
+    guard query == searchQuery.searchModeQuery else { return state }
+    return .failed(message: message, showing: nil)
+  case .bookDetails(.deleted(let id)):
+    return state.removing(id)
+  case .bookDetails:
+    return state
   }
 }
